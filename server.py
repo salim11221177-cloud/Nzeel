@@ -1,14 +1,24 @@
 """واجهة API يتصل بها تطبيق Flutter.  تشغيل: uvicorn server:app --host 0.0.0.0 --port 8000"""
+import os
+
 from fastapi import FastAPI, File, Form, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 import agent
 from tools import search_hotels
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = FastAPI(title="Nazeel Smart API")
 
 
 @app.get("/")
+def home():
+    """صفحة الويب (واجهة المحادثة)."""
+    return FileResponse(os.path.join(BASE_DIR, "index.html"))
+
+
+@app.get("/health")
 def health():
     return {"status": "ok", "app": "Nazeel Smart API"}
 

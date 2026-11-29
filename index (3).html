@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نزيل ذكي</title>
+<style>
+  :root{--bg:#f4f7f8;--card:#fff;--text:#14262b;--muted:#5b7077;--brand:#0e7c86;--brand-text:#fff;--bot:#e6eef0;--border:#d5e0e3}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f1719;--card:#172326;--text:#e8f0f2;--muted:#93a9af;--brand:#14a0ac;--brand-text:#04191c;--bot:#203236;--border:#2a3f44}}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;display:flex;flex-direction:column;max-width:760px;margin:0 auto}
+  header{background:var(--brand);color:var(--brand-text);padding:14px 16px;padding-top:max(14px,env(safe-area-inset-top))}
+  header h1{margin:0;font-size:20px}
+  header p{margin:2px 0 0;font-size:13px;opacity:.9}
+  #chips{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;scrollbar-width:none}
+  #chips button{flex:none;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:18px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+  #log{flex:1;overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:88%;padding:10px 14px;border-radius:16px;line-height:1.6;font-size:15px;word-wrap:break-word;white-space:normal}
+  .me{align-self:flex-start;background:var(--brand);color:var(--brand-text);border-bottom-right-radius:4px}
+  .bot{align-self:flex-end;background:var(--bot);border-bottom-left-radius:4px}
+  .typing{color:var(--muted);font-style:italic}
+  form{display:flex;gap:8px;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--border)}
+  input{flex:1;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:22px;padding:12px 16px;font:inherit;font-size:16px;min-width:0}
+  button.send{border:0;background:var(--brand);color:var(--brand-text);border-radius:22px;padding:0 20px;font:inherit;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default}
+</style>
+</head>
+<body>
+<header>
+  <h1>نزيل ذكي 🏨</h1>
+  <p>مساعدك الذكي لحجز الفنادق في اليمن</p>
+</header>
+<div id="chips">
+  <button type="button">فنادق في عدن لعائلة من 4 أشخاص</button>
+  <button type="button">غرفة مزدوجة في صنعاء بأقل من 50 دولار</button>
+  <button type="button">رحلة سياحية في المكلا لشخصين</button>
+</div>
+<div id="log" aria-live="polite"></div>
+<form id="form" autocomplete="off">
+  <input id="box" type="text" placeholder="اكتب طلب الحجز..." enterkeyhint="send">
+  <button class="send" id="btn" type="submit">إرسال</button>
+</form>
+<script>
+(function(){
+  var log=document.getElementById('log'), box=document.getElementById('box'),
+      btn=document.getElementById('btn'), form=document.getElementById('form');
+  var sid=null;
+  try{sid=localStorage.getItem('nz_sid');}catch(e){}
+  if(!sid){sid='w'+Math.random().toString(36).slice(2)+Date.now().toString(36);try{localStorage.setItem('nz_sid',sid);}catch(e){}}
+
+  function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function fmt(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');}
+  function add(text,cls,html){
+    var d=document.createElement('div');d.className='msg '+cls;
+    if(html){d.innerHTML=text;}else{d.textContent=text;}
+    log.appendChild(d);log.scrollTop=log.scrollHeight;return d;
+  }
+  add('أهلًا بك في نزيل ذكي 👋\nاكتب طلبك مثل: «أبغى غرفة لشخصين في عدن 3 ليالي بأقل من 60 دولار».'.replace(/\n/g,'<br>'),'bot',true);
+
+  var busy=false;
+  function send(text){
+    text=(text||'').trim();if(!text||busy)return;
+    busy=true;btn.disabled=true;box.value='';
+    add(text,'me',false);
+    var t=add('جارٍ التفكير... (أول رد قد يستغرق دقيقة)','bot typing',false);
+    var ctl=new AbortController();var to=setTimeout(function(){ctl.abort();},90000);
+    fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({session_id:sid,message:text}),signal:ctl.signal})
+    .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+    .then(function(j){t.className='msg bot';t.innerHTML=fmt(j.reply||'لم أستطع الرد، حاول مرة أخرى.');})
+    .catch(function(){t.className='msg bot';t.textContent='تعذّر الحصول على رد. تأكد من الإنترنت وأعد المحاولة بعد لحظات.';})
+    .finally(function(){clearTimeout(to);busy=false;btn.disabled=false;log.scrollTop=log.scrollHeight;box.focus();});
+  }
+  form.addEventListener('submit',function(e){e.preventDefault();send(box.value);});
+  document.querySelectorAll('#chips button').forEach(function(b){b.addEventListener('click',function(){send(b.textContent);});});
+})();
+</script>
+</body>
+</html>
