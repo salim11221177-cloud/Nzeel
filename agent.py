@@ -33,11 +33,7 @@ def _get_client():
     global _client
     if _client is None:
         key = os.environ["GEMINI_API_KEY"].strip()
-        if key.startswith("AQ."):
-            # مفاتيح Vertex AI (Express Mode) تبدأ بـ AQ.
-            _client = genai.Client(vertexai=True, api_key=key)
-        else:
-            _client = genai.Client(api_key=key)
+        _client = genai.Client(api_key=key)  # Gemini Developer API
     return _client
 
 
