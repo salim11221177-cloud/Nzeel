@@ -10,7 +10,7 @@ from google.genai import types
 
 from tools import check_availability, create_booking, search_hotels
 
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
 SYSTEM_PROMPT = """أنت «نزيل ذكي»، مساعد حجز فنادق في اليمن (صنعاء، عدن، تعز، المكلا، سيئون، إب، الحديدة).
 القواعد:
@@ -42,7 +42,6 @@ def _new_chat():
     cfg = types.GenerateContentConfig(
         system_instruction=SYSTEM_PROMPT.format(today=date.today().isoformat()),
         tools=TOOLS,  # Gemini ينفّذ الدوال تلقائيًا ويعيد النتائج للنموذج
-        temperature=0.3,
     )
     return _get_client().chats.create(model=MODEL, config=cfg)
 
