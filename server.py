@@ -30,7 +30,14 @@ class ChatIn(BaseModel):
 
 @app.post("/chat")
 def chat(body: ChatIn):
-    return {"reply": agent.chat(body.session_id, body.message)}
+    try:
+        return {"reply": agent.chat(body.session_id, body.message)}
+    except Exception as e:  # يعرض سبب الخطأ للمطوّر بدل رسالة عامة
+        msg = f"{type(e).__name__}: {e}"
+        key = os.environ.get("GEMINI_API_KEY", "").strip()
+        if key:
+            msg = msg.replace(key, "***")
+        return {"reply": "⚠️ خطأ تقني (للمطوّر): " + msg[:500]}
 
 
 @app.post("/voice")
