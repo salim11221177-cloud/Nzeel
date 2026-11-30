@@ -50,27 +50,32 @@ def _new_chat(model=None, history=None):
 
 
 def _send(session_id: str, content):
-    """إرسال الرسالة مع إعادة المحاولة عند ضغط الطلب (503/429)،
-    ثم التحويل إلى نموذج بديل مع الحفاظ على سياق المحادثة."""
+    """إرسال الرسالة مع حماية الحصة المجانية:
+    - 429 (نفاد الحصة): التحويل فورًا إلى النموذج البديل بدون إعادة محاولة (حتى لا تُستهلك الحصة).
+    - 503/5xx (ازدحام): محاولة ثانية بعد انتظار ثم التحويل إلى البديل مع حفظ سياق المحادثة."""
     if session_id not in _sessions:
         _sessions[session_id] = _new_chat()
-    waits = [2, 4, 3, 0]  # المحاولتان الأوليان على النموذج الأساسي، والأخيرتان على البديل
+    on_fallback = False
     last_error = None
-    for attempt, wait in enumerate(waits):
+    for tries in range(1, 5):
         try:
             return _sessions[session_id].send_message(content).text
         except errors.APIError as e:
-            if getattr(e, "code", None) not in RETRY_CODES:
+            code = getattr(e, "code", None)
+            if code not in RETRY_CODES:
                 raise
             last_error = e
-            if attempt == 1:  # التحويل إلى النموذج البديل
+            if on_fallback and code == 429:
+                break  # النموذجان استنفدا الحصة، فلا فائدة من التكرار
+            if not on_fallback and (code == 429 or tries >= 2):
                 try:
                     history = _sessions[session_id].get_history()
                 except Exception:
                     history = None
                 _sessions[session_id] = _new_chat(FALLBACK_MODEL, history)
-            if wait:
-                time.sleep(wait)
+                on_fallback = True
+                continue
+            time.sleep(2 * tries)
     raise last_error
 
 
